@@ -1,0 +1,10 @@
+{
+  "name": "GameSehat-X",
+  "description": "Platform gaming edukatif & arkade dengan 30+ game, multiplayer real-time, sistem keamanan AI, dan optimasi Firestore.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

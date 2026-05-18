@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- HELPER PRIMITIVES ---
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isAdmin() { 
+      return isVerified() && (
+        request.auth.token.email == 'ayrarasya475@gmail.com' || 
+        request.auth.token.email == 'poporasa5@gmail.com'
+      ); 
+    }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // --- ENTITY VALIDATORS ---
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() <= 64 &&
+             data.displayName is string && data.displayName.size() <= 50 &&
+             data.coins is number &&
+             data.xp is number &&
+             data.role in ['user', 'admin'];
+    }
+
+    function isValidRoom(data) {
+      return data.gameType is string &&
+             data.ownerId is string && data.isPrivate is bool &&
+             data.status in ['waiting', 'playing', 'finished'];
+    }
+
+    function isValidMessage(data) {
+      return data.senderId is string && data.content is string && 
+             data.content.size() <= 6000 && data.type in ['text', 'image', 'audio', 'file'];
+    }
+
+    // --- COLLECTION RULES ---
+
+    // USERS COLLECTION
+    match /users/{userId} {
+      allow read: if isVerified();
+      allow create: if isVerified() && isOwner(userId) && isValidUser(incoming()) && (
+        incoming().role == 'user' || isAdmin()
+      );
+      allow update: if isVerified() && (
+        isAdmin() || (
+          isOwner(userId) && 
+          isValidUser(incoming()) && 
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'coins', 'xp', 'inventory'])
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ROOMS COLLECTION
+    match /rooms/{roomId} {
+      allow read: if isVerified();
+      allow create: if isVerified() && isValidRoom(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isVerified() && (
+        isAdmin() || (
+          existing().ownerId == request.auth.uid && 
+          isValidRoom(incoming()) && 
+          incoming().ownerId == existing().ownerId
+        ) || (
+          // Allowing players to join
+          incoming().diff(existing()).affectedKeys().hasOnly(['players']) &&
+          isValidRoom(incoming())
+        )
+      );
+      allow delete: if isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // GLOBAL CHAT
+    match /groups/global/messages/{msgId} {
+      allow read: if isVerified();
+      allow create: if isVerified() && isValidMessage(incoming()) && (
+        incoming().senderId == request.auth.uid || incoming().senderId == 'ai_system'
+      );
+      // Messages are immutable once posted
+      allow update: if false; 
+      allow delete: if isAdmin();
+    }
+  }
+}

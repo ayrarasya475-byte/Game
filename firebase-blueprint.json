@@ -1,0 +1,65 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account data, coins, and XP.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "coins": { "type": "number" },
+        "xp": { "type": "number" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "isBanned": { "type": "boolean" },
+        "email": { "type": "string" }
+      },
+      "required": ["userId", "displayName", "coins", "xp", "role"]
+    },
+    "Room": {
+      "title": "Game Room",
+      "description": "A room for multiplayer sessions.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "gameType": { "type": "string" },
+        "isPrivate": { "type": "boolean" },
+        "password": { "type": "string" },
+        "players": { "type": "array" },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "maxPlayers": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "ownerId", "gameType", "isPrivate"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Message in a group or room chat.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "content": { "type": "string" },
+        "type": { "type": "string", "enum": ["text", "image", "audio", "file"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "content", "type"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": "User",
+      "description": "Main user records."
+    },
+    "rooms": {
+      "schema": "Room",
+      "description": "Active game sessions."
+    },
+    "groups/global/messages": {
+      "schema": "ChatMessage",
+      "description": "Global group chat messages."
+    }
+  }
+}
