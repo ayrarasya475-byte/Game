@@ -130,7 +130,7 @@ export default function ColorSwitch({ userId, onClose }: { userId: string, onClo
   return (
     <div className="fixed inset-0 bg-black z-[200] flex flex-col items-center justify-center p-4 font-sans touch-none" onClick={jump}>
       <header className="w-full max-w-sm flex items-center justify-between mb-8">
-        <button onClick={onClose} className="p-2 bg-zinc-900 rounded-xl" onClick={(e) => { e.stopPropagation(); onClose(); }}><X className="w-5 h-5" /></button>
+        <button onClick={(e) => { e.stopPropagation(); onClose(); }} className="p-2 bg-zinc-900 rounded-xl"><X className="w-5 h-5" /></button>
         <div className="text-center">
           <h2 className="text-xl font-black italic uppercase tracking-tighter">Color Flow</h2>
           <p className="text-[8px] text-zinc-500 uppercase tracking-widest italic">Gravity Prism System</p>

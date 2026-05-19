@@ -7,8 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { X, RefreshCw, Trophy, Brain } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
-import { db, handleFirestoreError } from '../../services/firebase';
-import { doc, updateDoc, increment } from 'firebase/firestore';
+import { CoinManager } from '../../services/coinManager';
 
 const ICONS = ['🔥', '⚡', '🌈', '💎', '🍀', '🍎', '🍕', '🚗', '🚀', '🎸', '⚽', '🎮'];
 
@@ -57,15 +56,7 @@ export default function MemoryGame({ userId, onClose }: { userId: string, onClos
   const handleWin = async () => {
     setCompleted(true);
     confetti();
-    const userRef = doc(db, 'users', userId);
-    try {
-      await updateDoc(userRef, {
-        coins: increment(30),
-        xp: increment(60)
-      });
-    } catch (e) {
-      handleFirestoreError(e, 'UPDATE', 'users/' + userId);
-    }
+    await CoinManager.addCoins(userId, 30);
   };
 
   const handleFlip = (index: number) => {

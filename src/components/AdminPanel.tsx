@@ -41,7 +41,7 @@ export default function AdminPanel({ onClose, profile }: { onClose: () => void, 
     setTimeout(() => setIsCleaning(false), 2000);
   };
 
-  if (profile.role !== 'admin') return (
+  if (profile?.role !== 'admin') return (
     <div className="h-full flex items-center justify-center p-6 text-center">
       <div className="space-y-4">
         <ShieldAlert className="w-16 h-16 text-red-500 mx-auto" />

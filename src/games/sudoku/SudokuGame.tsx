@@ -7,8 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { X, RotateCcw, CheckCircle2, LayoutGrid, Brain } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
-import { db, handleFirestoreError } from '../../services/firebase';
-import { doc, updateDoc, increment } from 'firebase/firestore';
+import { CoinManager } from '../../services/coinManager';
 
 // Basic Sudoku Generator/Solver Logic (Simplified for web performance)
 const generateSudoku = () => {
@@ -71,15 +70,7 @@ export default function SudokuGame({ userId, onClose }: { userId: string, onClos
   const handleWin = async () => {
     setCompleted(true);
     confetti();
-    const userRef = doc(db, 'users', userId);
-    try {
-      await updateDoc(userRef, {
-        coins: increment(40),
-        xp: increment(80)
-      });
-    } catch (e) {
-      handleFirestoreError(e, 'UPDATE', 'users/' + userId);
-    }
+    await CoinManager.addCoins(userId, 40);
   };
 
   return (

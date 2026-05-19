@@ -7,8 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, Trophy, AlertTriangle, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
-import { db, handleFirestoreError } from '../../services/firebase';
-import { doc, updateDoc, increment } from 'firebase/firestore';
+import { CoinManager } from '../../services/coinManager';
 
 export default function CarRacing({ userId, onClose }: { userId: string, onClose: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -94,15 +93,7 @@ export default function CarRacing({ userId, onClose }: { userId: string, onClose
       cancelAnimationFrame(requestRef.current);
       
       const finalScore = score;
-      const userRef = doc(db, 'users', userId);
-      try {
-        await updateDoc(userRef, {
-          coins: increment(Math.floor(finalScore / 10)),
-          xp: increment(Math.floor(finalScore / 5))
-        });
-      } catch (e) {
-        handleFirestoreError(e, 'UPDATE', 'users/' + userId);
-      }
+      await CoinManager.addCoins(userId, Math.floor(finalScore / 10));
     };
 
     update();

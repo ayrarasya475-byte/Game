@@ -37,7 +37,12 @@ import Astronomi from './games/edu/Astronomi';
 import TebakGambar from './games/quiz/TebakGambar';
 import LanguageGame from './games/edu/LanguageGame';
 import TTSGame from './games/puzzle/TTSGame';
+import TapRace from './games/action/TapRace';
+import UlarTangga from './games/board/UlarTangga';
+import TicTacToe from './games/board/TicTacToe';
+import Hangman from './games/wordscramble/Hangman';
 import TipsTricks from './components/TipsTricks';
+import { CoinManager } from './services/coinManager';
 import { Firewall } from './lib/security/Firewall';
 
 export default function App() {
@@ -47,9 +52,36 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [showAdmin, setShowAdmin] = useState(false);
   const [currentGame, setCurrentGame] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
+  const handleLogin = async () => {
+    try {
+      setError(null);
+      await loginWithGoogle();
+    } catch (err: any) {
+      console.error("Login Error:", err);
+      if (err.code === 'auth/unauthorized-domain') {
+        setError("Domain ini belum terdaftar di Firebase Console. Harap tambahkan domain ini ke 'Authorized domains' di Authentication settings.");
+      } else if (err.code === 'auth/operation-not-allowed') {
+        setError("Login Google belum diaktifkan di Firebase Console. Harap aktifkan Google Provider di 'Authentication' -> 'Sign-in method'.");
+      } else {
+        setError(err.message || "Terjadi kesalahan saat login.");
+      }
+    }
+  };
   useEffect(() => {
     Firewall.monitor();
+    
+    const handleCoinsEvent = (e: any) => {
+      setProfile((prev: any) => {
+        if (prev && e.detail.userId === prev.userId) {
+          return { ...prev, coins: e.detail.coins };
+        }
+        return prev;
+      });
+    };
+    window.addEventListener('coinsUpdated', handleCoinsEvent);
+
     const unsubscribe = onAuthStateChanged(auth, async (u) => {
       setUser(u);
       if (u) {
@@ -82,14 +114,21 @@ export default function App() {
         } else if (snap) {
           setProfile(snap.data());
           // Live listener for profile (coins/xp)
-          onSnapshot(userRef, (s) => setProfile(s.data()), (err) => handleFirestoreError(err, 'GET', 'users/' + u.uid));
+          onSnapshot(userRef, (s) => setProfile(s.data()), (err) => {
+            // Only log if it's not a standard cancellation
+            if (u) handleFirestoreError(err, 'GET', 'users/' + u.uid);
+          });
         }
       } else {
         setProfile(null);
       }
       setLoading(false);
     });
-    return () => unsubscribe();
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener('coinsUpdated', handleCoinsEvent);
+    };
   }, []);
 
   if (loading) return (
@@ -116,13 +155,25 @@ export default function App() {
           <h1 className="text-4xl font-bold tracking-tighter">GameSehat-X</h1>
           <p className="text-zinc-400">Platform game edukatif dengan perlindungan AI tingkat tinggi.</p>
         </div>
-        <button 
-          onClick={loginWithGoogle}
-          className="w-full py-4 bg-white text-black font-bold rounded-2xl flex items-center justify-center gap-3 hover:bg-zinc-200 transition-all active:scale-95"
-        >
-          <LogIn className="w-5 h-5" />
-          Login dengan Google
-        </button>
+        <div className="space-y-4">
+          <button 
+            onClick={handleLogin}
+            className="w-full py-4 bg-white text-black font-bold rounded-2xl flex items-center justify-center gap-3 hover:bg-zinc-200 transition-all active:scale-95"
+          >
+            <LogIn className="w-5 h-5" />
+            Login dengan Google
+          </button>
+
+          {error && (
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-[10px] text-red-400 font-mono leading-relaxed"
+            >
+              {error}
+            </motion.div>
+          )}
+        </div>
         <p className="text-[10px] text-zinc-600 font-mono uppercase tracking-widest">Powered by Gemini & Pollinations AI</p>
       </motion.div>
     </div>
@@ -142,7 +193,7 @@ export default function App() {
     if (currentGame) {
       switch (currentGame) {
         case 'catur': return <ChessGame userId={user.uid} onClose={() => setCurrentGame(null)} />;
-        case 'ludo': return <LudoGame onClose={() => setCurrentGame(null)} />;
+        case 'ludo': return <LudoGame userId={user.uid} onClose={() => setCurrentGame(null)} />;
         case 'drawing': return <DrawingGame userId={user.uid} onClose={() => setCurrentGame(null)} />;
         case 'sudoku': return <SudokuGame userId={user.uid} onClose={() => setCurrentGame(null)} />;
         case 'memori': return <MemoryGame userId={user.uid} onClose={() => setCurrentGame(null)} />;
@@ -157,6 +208,10 @@ export default function App() {
         case 'tts': return <TTSGame userId={user.uid} onClose={() => setCurrentGame(null)} />;
         case 'belajar_bahasa': return <LanguageGame onClose={() => setCurrentGame(null)} />;
         case 'tips': return <TipsTricks onClose={() => setCurrentGame(null)} />;
+        case 'ketuk': return <TapRace userId={user.uid} onClose={() => setCurrentGame(null)} />;
+        case 'ular_tangga': return <UlarTangga userId={user.uid} onClose={() => setCurrentGame(null)} />;
+        case 'tictactoe': return <TicTacToe userId={user.uid} onClose={() => setCurrentGame(null)} />;
+        case 'hangman': return <Hangman userId={user.uid} onClose={() => setCurrentGame(null)} />;
         default: return <QuizGame type={currentGame} userId={user.uid} onClose={() => setCurrentGame(null)} />;
       }
     }

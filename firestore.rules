@@ -8,82 +8,76 @@ service cloud.firestore {
 
     // --- HELPER PRIMITIVES ---
     function isSignedIn() { return request.auth != null; }
-    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
     function isAdmin() { 
-      return isVerified() && (
+      return isSignedIn() && (
         request.auth.token.email == 'ayrarasya475@gmail.com' || 
         request.auth.token.email == 'poporasa5@gmail.com'
       ); 
     }
-    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
     function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
 
     // --- ENTITY VALIDATORS ---
     function isValidUser(data) {
-      return data.userId is string && data.userId.size() <= 64 &&
-             data.displayName is string && data.displayName.size() <= 50 &&
-             data.coins is number &&
-             data.xp is number &&
+      return data.keys().hasAll(['userId', 'displayName', 'coins', 'xp', 'role']) &&
+             data.userId is string && data.userId.size() <= 64 &&
+             data.displayName is string && data.displayName.size() <= 64 &&
+             data.coins is number && data.coins >= 0 &&
+             data.xp is number && data.xp >= 0 &&
              data.role in ['user', 'admin'];
     }
 
     function isValidRoom(data) {
-      return data.gameType is string &&
-             data.ownerId is string && data.isPrivate is bool &&
-             data.status in ['waiting', 'playing', 'finished'];
+      return data.keys().hasAll(['roomId', 'ownerId', 'gameType', 'isPrivate']) &&
+             data.roomId is string && data.roomId.size() <= 64 &&
+             data.ownerId is string && data.ownerId == request.auth.uid &&
+             data.gameType is string && data.gameType.size() <= 32 &&
+             data.isPrivate is bool;
     }
 
-    function isValidMessage(data) {
-      return data.senderId is string && data.content is string && 
-             data.content.size() <= 6000 && data.type in ['text', 'image', 'audio', 'file'];
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderId', 'content', 'type']) &&
+             data.senderId is string && data.senderId == request.auth.uid &&
+             data.content is string && data.content.size() <= 2000 &&
+             data.type in ['text', 'image', 'audio', 'file'];
     }
 
     // --- COLLECTION RULES ---
 
-    // USERS COLLECTION
     match /users/{userId} {
-      allow read: if isVerified();
-      allow create: if isVerified() && isOwner(userId) && isValidUser(incoming()) && (
-        incoming().role == 'user' || isAdmin()
-      );
-      allow update: if isVerified() && (
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().role == 'user';
+      allow update: if isSignedIn() && (
         isAdmin() || (
           isOwner(userId) && 
           isValidUser(incoming()) && 
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'coins', 'xp', 'inventory'])
+          incoming().userId == existing().userId &&
+          incoming().role == existing().role &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'coins', 'xp', 'inventory', 'lastLogin'])
         )
       );
       allow delete: if isAdmin();
     }
 
-    // ROOMS COLLECTION
     match /rooms/{roomId} {
-      allow read: if isVerified();
-      allow create: if isVerified() && isValidRoom(incoming()) && incoming().ownerId == request.auth.uid;
-      allow update: if isVerified() && (
-        isAdmin() || (
-          existing().ownerId == request.auth.uid && 
-          isValidRoom(incoming()) && 
-          incoming().ownerId == existing().ownerId
-        ) || (
-          // Allowing players to join
-          incoming().diff(existing()).affectedKeys().hasOnly(['players']) &&
-          isValidRoom(incoming())
-        )
+      allow get: if isSignedIn();
+      allow list: if isSignedIn(); // Public lobby listing
+      allow create: if isSignedIn() && isValidRoom(incoming());
+      allow update: if isSignedIn() && (
+        isAdmin() || 
+        (existing().ownerId == request.auth.uid && incoming().ownerId == existing().ownerId) ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['players', 'status', 'currentTurn', 'fen']))
       );
-      allow delete: if isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow delete: if isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid);
     }
 
-    // GLOBAL CHAT
-    match /groups/global/messages/{msgId} {
-      allow read: if isVerified();
-      allow create: if isVerified() && isValidMessage(incoming()) && (
-        incoming().senderId == request.auth.uid || incoming().senderId == 'ai_system'
-      );
-      // Messages are immutable once posted
-      allow update: if false; 
+    match /groups/global/messages/{messageId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidChatMessage(incoming());
+      allow update: if false;
       allow delete: if isAdmin();
     }
   }

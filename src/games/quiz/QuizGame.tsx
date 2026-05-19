@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { motion, AnimatePresence } from 'motion/react';
+import { CoinManager } from '../../services/coinManager';
 import { Firewall } from '../../lib/security/Firewall';
 
 interface QuizQuestion {
@@ -43,6 +44,8 @@ export default function QuizGame({ type, userId, onClose }: { type: string, user
         'siapa_aku': 'Teka-teki "Siapa Aku?". Berikan 2 deskripsi singkat.',
         'cepat_tepat': 'Pertanyaan logika atau trivia sangat singkat.',
         'tebak_gambar': 'Deskripsi objek/hewan tanpa menyebutkan namanya.',
+        'makna': 'KBBI Tebak Makna Kata (deskripsi kata, user tebak katanya).',
+        'news': 'Tebak keaslian berita (berikan headline unik, user tebak Fakta atau Hoax).',
       };
 
       const prompt = `Generate 1 soal kuis tipe ${typeMap[type] || type} untuk GameSehat-X. 
@@ -87,16 +90,8 @@ export default function QuizGame({ type, userId, onClose }: { type: string, user
       setScore(s => s + 10 + (streak * 2));
       setStreak(st => st + 1);
       
-      // Update coins and XP in Firestore
-      const userRef = doc(db, 'users', userId);
-      try {
-        await updateDoc(userRef, {
-          coins: increment(5),
-          xp: increment(10)
-        });
-      } catch (err) {
-        handleFirestoreError(err, 'UPDATE', 'users/' + userId);
-      }
+      // Update coins and XP using CoinManager
+      CoinManager.addCoins(userId, 5 + (streak > 2 ? 2 : 0));
       
       generateQuestion();
     } else {

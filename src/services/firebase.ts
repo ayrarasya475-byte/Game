@@ -6,13 +6,16 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import firebaseConfig from '@/firebase-applet-config.json';
+import { getAnalytics } from 'firebase/analytics';
+import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
+const analytics = typeof window !== 'undefined' ? getAnalytics(app) : null;
 
-// CRITICAL: The app will break without specifying the database ID from the config
-export const db = getFirestore(app, (firebaseConfig as any).firestoreDatabaseId); 
+// @ts-ignore
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId); 
 export const auth = getAuth(app);
+export { analytics };
 export const googleProvider = new GoogleAuthProvider();
 
 export const loginWithGoogle = () => signInWithPopup(auth, googleProvider);
